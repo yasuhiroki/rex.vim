@@ -1,0 +1,184 @@
+*rex.txt*	Operate Rex terminal multiplexer from Vim 9
+
+Author:  yasuhiroki
+License: MIT
+
+==============================================================================
+CONTENTS                                                        *rex-contents*
+
+    1. Introduction .......................... |rex-introduction|
+    2. Requirements .......................... |rex-requirements|
+    3. Target Resolution ..................... |rex-target|
+    4. Commands .............................. |rex-commands|
+    5. Mappings .............................. |rex-mappings|
+    6. Configuration ......................... |rex-config|
+    7. Agent Workflow Examples ............... |rex-examples|
+
+==============================================================================
+1. INTRODUCTION                                             *rex-introduction*
+
+rex.vim is a pure Vim9 script plugin for controlling Rex
+(https://www.superlogical.com/rex) directly from Vim. It is designed to send
+file references, line numbers, visual selections, fenced code snippets, and
+instructions to AI coding agents (such as Claude Code or agy) running in
+another Rex pane.
+
+==============================================================================
+2. REQUIREMENTS                                             *rex-requirements*
+
+- Vim 9.0+ with `+vim9script` (Vim 9.1+ recommended for `getregion()`)
+- `rex` CLI installed and available in `$PATH` (or configured via |g:rex_bin|)
+
+==============================================================================
+3. TARGET RESOLUTION                                              *rex-target*
+
+When sending input, focusing, or capturing a pane, rex.vim resolves the target
+block in the following order:
+
+1. The session-local pinned target set by |:RexTarget| or |:RexSplit|.
+2. |g:rex_target| if set.
+3. If |g:rex_auto_select_sibling| is enabled (default `v:true`) and Vim is
+   running inside Rex (`$REX_BLOCK` is set) with exactly one other terminal
+   pane in the same window, that sibling pane is chosen automatically.
+4. Otherwise, rex.vim opens a target picker showing each candidate block's
+   short ID, window label, foreground process name, and working directory.
+
+==============================================================================
+4. COMMANDS                                                     *rex-commands*
+
+                                                                  *:RexTarget*
+:RexTarget[!] [block_id|-]
+    Without arguments, opens the target pane selector (`!` includes blocks
+    across all sessions via `rex block ls -A`).
+    With {block_id}, pins that block as the target.
+    With `-`, clears the pinned target.
+
+                                                                  *:RexStatus*
+:RexStatus
+    Displays the current Vim block ID (`$REX_BLOCK`) and active target ID.
+
+                                                                    *:RexSend*
+:RexSend[!] {text}
+    Sends {text} to the target pane via `rex send` (over stdin).
+    With `!`, also sends `enter` via `rex send-key`.
+
+                                                                 *:RexSendKey*
+:RexSendKey {key}...
+    Sends one or more Rex key names (e.g. `enter`, `ctrl+c`, `shift+tab`) to
+    the target pane via `rex send-key`.
+
+                                                                *:RexSendFile*
+:[range]RexSendFile[!]
+    Sends the current file path formatted with |g:rex_file_format| (default
+    `@{path}`). When a range is given, sends `@{path}:{start}-{end}` (or
+    `@{path}:{line}`). With `!`, also presses `enter`.
+
+                                                                *:RexSendLine*
+:[range]RexSendLine[!]
+    Sends the current file path and line (or line range) formatted with
+    |g:rex_line_format| or |g:rex_range_format|. With `!`, also presses
+    `enter`.
+
+                                                                *:RexSendText*
+:[range]RexSendText[!]
+    Sends the current line or visual selection text verbatim. Multiline text
+    is wrapped in bracketed paste when enabled (see |g:rex_bracketed_paste|).
+    With `!`, also presses `enter`.
+
+                                                             *:RexSendSnippet*
+:[range]RexSendSnippet[!]
+    Sends a location header followed by a Markdown fenced code block (with
+    buffer `filetype`) containing the selected lines. With `!`, also presses
+    `enter`.
+
+                                                                     *:RexAsk*
+:[range]RexAsk[!] [instruction]
+    Sends a file/line reference together with {instruction} (or prompts with
+    `input()` if omitted) and presses `enter`. With `!`, includes the
+    selected code as a Markdown fenced snippet before the instruction.
+
+                                                                   *:RexFocus*
+:RexFocus
+    Moves Rex focus to the target pane via `rex focus`.
+
+                                                                 *:RexCapture*
+:RexCapture
+    Captures the target pane output (`rex capture --trim --unwrap`) into a
+    read-only scratch split buffer.
+
+                                                                   *:RexSplit*
+:RexSplit[!] [command...]
+    Creates a new Rex split beside Vim's pane (`$REX_BLOCK`) in the current
+    working directory and pins the newly created block as the target.
+    Without `!`, focus stays in Vim (`--focus=false`). With `!`, focus moves
+    to the new pane.
+
+                                                                        *:Rex*
+:Rex {subcommand} [args...]
+    Runs an arbitrary `rex` CLI subcommand and echoes its output.
+
+==============================================================================
+5. MAPPINGS                                                     *rex-mappings*
+
+rex.vim defines no default keybindings; map the `<Plug>` targets in your
+`vimrc`:
+
+    <Plug>(rex-target)          Select target pane (Normal)
+    <Plug>(rex-focus)           Focus target pane (Normal)
+    <Plug>(rex-capture)         Capture target pane (Normal)
+    <Plug>(rex-send-file)       Send file/range reference (Normal, Visual)
+    <Plug>(rex-send-line)       Send file:line/range reference (Normal, Visual)
+    <Plug>(rex-send-text)       Send line/selection text (Normal, Visual)
+    <Plug>(rex-send-snippet)    Send fenced snippet (Normal, Visual)
+    <Plug>(rex-ask)             Send reference + instruction (Normal, Visual)
+    <Plug>(rex-ask-snippet)     Send snippet + instruction (Normal, Visual)
+    <Plug>(rex-send-enter)      Send enter key (Normal)
+    <Plug>(rex-send-interrupt)  Send ctrl+c key (Normal)
+
+==============================================================================
+6. CONFIGURATION                                                  *rex-config*
+
+*g:rex_bin*                    Path to the `rex` binary. Default: `'rex'`.
+*g:rex_server*                 Server passed as `-S` to `rex`. Default: `''`.
+*g:rex_client*                 Client passed as `-C` to `rex`. Default: `''`.
+*g:rex_timeout*                Timeout passed as `--timeout`. Default: `''`.
+*g:rex_target*                 Default target block ID. Default: `''`.
+*g:rex_auto_select_sibling*    Auto-select sole sibling terminal pane in the
+                               same window. Default: `v:true`.
+*g:rex_use_popup*              Use `popup_menu()` for target selection when
+                               available. Default: `v:true`.
+*g:rex_path_mode*              `'relative'` or `'absolute'`.
+                               Default: `'relative'`.
+*g:rex_file_format*            Template for file reference.
+                               Default: `'@{path}'`.
+*g:rex_line_format*            Template for single line reference.
+                               Default: `'@{path}:{line}'`.
+*g:rex_range_format*           Template for line range reference.
+                               Default: `'@{path}:{start}-{end}'`.
+*g:rex_bracketed_paste*        `'auto'`, `'always'`, or `'never'` for
+                               multiline `rex send`. Default: `'auto'`.
+*g:rex_split_direction*        Direction for |:RexSplit| (`'right'`, `'left'`,
+                               `'above'`, `'below'`). Default: `'right'`.
+
+==============================================================================
+7. AGENT WORKFLOW EXAMPLES                                      *rex-examples*
+
+Start Claude Code or agy in a right split without leaving Vim: >
+    :RexSplit claude
+    :RexSplit agy
+<
+Recommended mappings in `~/.vim/vimrc`: >
+    nmap <leader>rt <Plug>(rex-target)
+    nmap <leader>rf <Plug>(rex-send-file)
+    nmap <leader>rl <Plug>(rex-send-line)
+    xmap <leader>rl <Plug>(rex-send-line)
+    xmap <leader>rs <Plug>(rex-send-snippet)
+    nmap <leader>ra <Plug>(rex-ask)
+    xmap <leader>ra <Plug>(rex-ask)
+    xmap <leader>rA <Plug>(rex-ask-snippet)
+    nmap <leader>rc <Plug>(rex-capture)
+    nmap <leader>ro <Plug>(rex-focus)
+<
+
+==============================================================================
+vim:tw=78:ts=8:ft=help:norl:
