@@ -128,3 +128,30 @@ def g:Test_cli_split_capture_and_focus()
     Teardown()
   endtry
 enddef
+
+def g:Test_cli_list_sessions_all_blocks_and_program_status()
+  Setup([
+    {stdout: json_encode({sessions: [{session_id: 'session:1'}, {session_id: 'session:2'}]}), exit_code: 0},
+    {stdout: json_encode({blocks: [{block_id: 'b1'}]}), exit_code: 0},
+    {stdout: json_encode({blocks: [{block_id: 'b2'}]}), exit_code: 0},
+    {stdout: json_encode({session_id: 'session:1'}), exit_code: 0},
+    {stdout: json_encode({records: [{state: 'working'}]}), exit_code: 0},
+  ])
+  try
+    var blocks = cli.ListBlocks(true)
+    assert_equal([{block_id: 'b1'}, {block_id: 'b2'}], blocks)
+    assert_equal(['ls', '--json'], calls[0].cmd)
+    assert_equal(['block', 'ls', '-s', 'session:1', '--json'], calls[1].cmd)
+    assert_equal(['block', 'ls', '-s', 'session:2', '--json'], calls[2].cmd)
+
+    var inspected = cli.InspectSession('session:1')
+    assert_equal('session:1', inspected.session_id)
+    assert_equal(['session', 'inspect', 'session:1', '--json'], calls[3].cmd)
+
+    var st = cli.BlockProgramStatus('b1')
+    assert_equal('working', st.records[0].state)
+    assert_equal(['block', 'call', '-b', 'b1', 'program_status'], calls[4].cmd)
+  finally
+    Teardown()
+  endtry
+enddef

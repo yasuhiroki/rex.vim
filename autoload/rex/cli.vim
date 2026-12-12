@@ -96,21 +96,45 @@ export def SendKey(block_id: string, keys: list<string>)
   RunChecked(args)
 enddef
 
-export def ListBlocks(all_sessions: bool = false): list<dict<any>>
-  var args = ['block', 'ls', '--json']
-  if all_sessions
-    args += ['-A']
-  endif
-  var res = RunJson(args)
-  return get(res, 'blocks', [])
+export def ListSessions(): list<dict<any>>
+  var res = RunJson(['ls', '--json'])
+  return get(res, 'sessions', [])
 enddef
 
-export def InspectSession(): dict<any>
-  return RunJson(['session', 'inspect', '--json'])
+export def ListBlocks(all_sessions: bool = false): list<dict<any>>
+  if !all_sessions
+    var res = RunJson(['block', 'ls', '--json'])
+    return get(res, 'blocks', [])
+  endif
+
+  # rex block ls -A --json requires -s SESSION in Rex 1.0.1, so iterate sessions explicitly.
+  var all_blocks: list<dict<any>> = []
+  for session in ListSessions()
+    var sid = get(session, 'session_id', '')
+    if empty(sid)
+      continue
+    endif
+    var res = RunJson(['block', 'ls', '-s', sid, '--json'])
+    all_blocks += get(res, 'blocks', [])
+  endfor
+  return all_blocks
+enddef
+
+export def InspectSession(session_id: string = ''): dict<any>
+  var args = ['session', 'inspect']
+  if !empty(session_id)
+    add(args, session_id)
+  endif
+  add(args, '--json')
+  return RunJson(args)
 enddef
 
 export def BlockProcess(block_id: string): dict<any>
   return RunJson(['block', 'call', '-b', block_id, 'process'])
+enddef
+
+export def BlockProgramStatus(block_id: string): dict<any>
+  return RunJson(['block', 'call', '-b', block_id, 'program_status'])
 enddef
 
 export def BlockModes(block_id: string): dict<any>
