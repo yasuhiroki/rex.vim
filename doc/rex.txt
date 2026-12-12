@@ -40,8 +40,9 @@ block in the following order:
 3. If |g:rex_auto_select_sibling| is enabled (default `v:true`) and Vim is
    running inside Rex (`$REX_BLOCK` is set) with exactly one other terminal
    pane in the same window, that sibling pane is chosen automatically.
-4. Otherwise, rex.vim opens a target picker showing each candidate block's
-   short ID, window label, foreground process name, and working directory.
+4. Otherwise, rex.vim opens a target picker showing each terminal block in the
+   format `<marker> <window> <id> <parent/dir> <command> (<agent_state>)`,
+   where `*` marks the current target and `@` marks Vim's own pane.
 
 ==============================================================================
 4. COMMANDS                                                     *rex-commands*
@@ -49,7 +50,7 @@ block in the following order:
                                                                   *:RexTarget*
 :RexTarget[!] [block_id|-]
     Without arguments, opens the target pane selector (`!` includes blocks
-    across all sessions via `rex block ls -A`).
+    across all sessions).
     With {block_id}, pins that block as the target.
     With `-`, clears the pinned target.
 
