@@ -137,6 +137,61 @@ export def BlockProgramStatus(block_id: string): dict<any>
   return RunJson(['block', 'call', '-b', block_id, 'program_status'])
 enddef
 
+const INSPECT_BLOCKS_LUA = join([
+  'local all = rex.args.all == "1"',
+  'local sids = {}',
+  'if all then',
+  '  for _, s in ipairs((rex.call("session.list") or {}).sessions or {}) do',
+  '    table.insert(sids, s.session_id)',
+  '  end',
+  'else',
+  '  local sid = rex.session_id',
+  '  if not sid or sid == "" then',
+  '    local ss = (rex.call("session.list") or {}).sessions or {}',
+  '    if #ss > 0 then sid = ss[1].session_id end',
+  '  end',
+  '  if sid and sid ~= "" then table.insert(sids, sid) end',
+  'end',
+  'local blocks = {}',
+  'for _, sid in ipairs(sids) do',
+  '  local view = rex.call("session.view", {session_id = sid}) or {}',
+  '  for _, win in ipairs(view.windows or {}) do',
+  '    local wid = win.window_id or ""',
+  '    local wlabel = win.label or ""',
+  '    for _, layer in ipairs(win.layers or {}) do',
+  '      for _, b in ipairs(layer.blocks or {}) do',
+  '        if not b.creator_name or b.creator_name == "com.superlogical.terminal" then',
+  '          local bid = b.block_id',
+  '          local ok_p, proc = pcall(rex.call, "block.method", {',
+  '            session_id = sid, block_id = bid, method = "process"',
+  '          })',
+  '          local ok_s, st = pcall(rex.call, "block.method", {',
+  '            session_id = sid, block_id = bid, method = "program_status"',
+  '          })',
+  '          table.insert(blocks, {',
+  '            block_id = bid,',
+  '            window_id = wid,',
+  '            window_label = wlabel,',
+  '            label = b.label or "shell",',
+  '            creator_name = b.creator_name or "",',
+  '            process = ok_p and proc or nil,',
+  '            program_status = ok_s and st or nil,',
+  '          })',
+  '        end',
+  '      end',
+  '    end',
+  '  end',
+  'end',
+  'return {blocks = blocks}',
+], "\n")
+
+export def InspectBlocks(all_sessions: bool = false): list<dict<any>>
+  var res = RunJson(['do', '-e', INSPECT_BLOCKS_LUA, 'all=' .. (all_sessions ? '1' : '0'), '--json'])
+  var blocks = get(res, 'blocks', [])
+  # Lua encodes empty tables as JSON objects ({}) rather than arrays ([]).
+  return type(blocks) == v:t_list ? blocks : []
+enddef
+
 export def BlockModes(block_id: string): dict<any>
   return RunJson(['block', 'call', '-b', block_id, 'modes'])
 enddef

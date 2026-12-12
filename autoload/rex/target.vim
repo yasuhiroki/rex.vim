@@ -103,38 +103,6 @@ export def ExtractAgentState(status: dict<any>): string
   return get(best, 'state', '')
 enddef
 
-def WindowLabels(all_sessions: bool = false): dict<string>
-  var labels: dict<string> = {}
-  try
-    if !all_sessions
-      var session = cli.InspectSession()
-      for win in get(session, 'windows', [])
-        var wid = get(win, 'window_id', '')
-        if !empty(wid)
-          labels[wid] = get(win, 'label', '')
-        endif
-      endfor
-      return labels
-    endif
-
-    for s in cli.ListSessions()
-      var sid = get(s, 'session_id', '')
-      if empty(sid)
-        continue
-      endif
-      var session = cli.InspectSession(sid)
-      for win in get(session, 'windows', [])
-        var wid = get(win, 'window_id', '')
-        if !empty(wid)
-          labels[wid] = get(win, 'label', '')
-        endif
-      endfor
-    endfor
-  catch
-  endtry
-  return labels
-enddef
-
 def PadRight(text: string, width: number): string
   var pad = width - strdisplaywidth(text)
   return pad > 0 ? text .. repeat(' ', pad) : text
@@ -168,13 +136,12 @@ enddef
 
 export def FetchCandidates(all_sessions: bool = false): list<dict<any>>
   var self_id = SelfBlockId()
-  var blocks = cli.ListBlocks(all_sessions)
+  var blocks = cli.InspectBlocks(all_sessions)
   var effective_target = Get()
   if empty(effective_target) && get(g:, 'rex_auto_select_sibling', true) && !empty(self_id)
     effective_target = FindSiblingBlock(self_id, blocks)
   endif
 
-  var win_labels = WindowLabels(all_sessions)
   var candidates: list<dict<any>> = []
 
   for b in blocks
@@ -184,28 +151,24 @@ export def FetchCandidates(all_sessions: bool = false): list<dict<any>>
     endif
 
     var wid = get(b, 'window_id', '')
-    var win_label = get(win_labels, wid, '')
+    var win_label = get(b, 'window_label', '')
     if empty(win_label)
       win_label = empty(wid) ? '-' : ShortId(wid)
     endif
 
     var proc_name = get(b, 'label', 'shell')
     var cwd = ''
-    try
-      var proc = cli.BlockProcess(bid)
+    var proc = get(b, 'process', {})
+    if type(proc) == v:t_dict
       var fg = get(proc, 'foreground', {})
       if type(fg) == v:t_dict && !empty(get(fg, 'name', ''))
         proc_name = fg.name
         cwd = get(fg, 'cwd', '')
       endif
-    catch
-    endtry
+    endif
 
-    var agent_state = ''
-    try
-      agent_state = ExtractAgentState(cli.BlockProgramStatus(bid))
-    catch
-    endtry
+    var st = get(b, 'program_status', {})
+    var agent_state = type(st) == v:t_dict ? ExtractAgentState(st) : ''
 
     var is_self = !empty(self_id) && bid == self_id
     var is_current = !is_self && !empty(effective_target) && bid == effective_target

@@ -69,42 +69,56 @@ def g:Test_target_format_dir_and_extract_agent_state()
 enddef
 
 def g:Test_target_fetch_candidates_and_complete()
+  var cli_calls = 0
   $REX_BLOCK = 'block:self-000000'
   target.Set('block:agent-111111')
+  var blocks = [
+    {
+      block_id: 'block:self-000000',
+      window_id: 'win:1',
+      window_label: 'Workspace',
+      label: 'vim',
+      creator_name: 'com.superlogical.terminal',
+      process: {foreground: {name: 'vim', cwd: '/Users/u/rex.vim/main'}},
+      program_status: {records: []},
+    },
+    {
+      block_id: 'block:agent-111111',
+      window_id: 'win:1',
+      window_label: 'Workspace',
+      label: 'shell',
+      creator_name: 'com.superlogical.terminal',
+      process: {foreground: {name: 'agy', cwd: '/Users/u/rex.vim/main'}},
+      program_status: {records: [{state: 'working', updated_at: '2026-12-12T10:00:00Z'}]},
+    },
+    {
+      block_id: 'block:other-222222',
+      window_id: 'win:2',
+      window_label: 'Logs',
+      label: 'shell',
+      creator_name: 'com.superlogical.terminal',
+      process: {foreground: {name: 'zsh', cwd: '/tmp/my-app'}},
+      program_status: {records: []},
+    },
+    {
+      block_id: 'block:browser',
+      window_id: 'win:1',
+      window_label: 'Workspace',
+      label: 'web',
+      creator_name: 'com.superlogical.browser',
+    },
+  ]
   cli.SetRunner((cmd: list<string>, _opts: dict<any>): dict<any> => {
-    if cmd == ['block', 'ls', '--json']
-      var blocks = [
-        {block_id: 'block:self-000000', window_id: 'win:1', label: 'vim', creator_name: 'com.superlogical.terminal'},
-        {block_id: 'block:agent-111111', window_id: 'win:1', label: 'shell', creator_name: 'com.superlogical.terminal'},
-        {block_id: 'block:other-222222', window_id: 'win:2', label: 'shell', creator_name: 'com.superlogical.terminal'},
-        {block_id: 'block:browser', window_id: 'win:1', label: 'web', creator_name: 'com.superlogical.browser'},
-      ]
+    cli_calls += 1
+    if cmd[0] == 'do'
       return {exit_code: 0, stdout: json_encode({blocks: blocks})}
-    endif
-    if cmd == ['session', 'inspect', '--json']
-      var wins = [{window_id: 'win:1', label: 'Workspace'}, {window_id: 'win:2', label: 'Logs'}]
-      return {exit_code: 0, stdout: json_encode({windows: wins})}
-    endif
-    if cmd == ['block', 'call', '-b', 'block:self-000000', 'process']
-      return {exit_code: 0, stdout: json_encode({foreground: {name: 'vim', cwd: '/Users/u/rex.vim/main'}})}
-    endif
-    if cmd == ['block', 'call', '-b', 'block:agent-111111', 'process']
-      return {exit_code: 0, stdout: json_encode({foreground: {name: 'agy', cwd: '/Users/u/rex.vim/main'}})}
-    endif
-    if cmd == ['block', 'call', '-b', 'block:other-222222', 'process']
-      return {exit_code: 0, stdout: json_encode({foreground: {name: 'zsh', cwd: '/tmp/my-app'}})}
-    endif
-    if cmd == ['block', 'call', '-b', 'block:agent-111111', 'program_status']
-      return {exit_code: 0, stdout: json_encode({records: [{state: 'working', updated_at: '2026-12-12T10:00:00Z'}]})}
-    endif
-    if len(cmd) >= 5 && cmd[4] == 'program_status'
-      return {exit_code: 0, stdout: json_encode({records: []})}
     endif
     return {exit_code: 1, stdout: 'unexpected'}
   })
 
   try
     var candidates = target.FetchCandidates()
+    assert_equal(1, cli_calls)
     assert_equal(3, len(candidates))
 
     assert_true(candidates[0].is_self)

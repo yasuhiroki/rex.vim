@@ -155,3 +155,24 @@ def g:Test_cli_list_sessions_all_blocks_and_program_status()
     Teardown()
   endtry
 enddef
+
+def g:Test_cli_inspect_blocks_single_call_and_empty_dict_guard()
+  Setup([
+    {stdout: json_encode({blocks: [{block_id: 'b1', window_label: 'W1'}]}), exit_code: 0},
+    {stdout: json_encode({blocks: {}}), exit_code: 0},
+  ])
+  try
+    var b1 = cli.InspectBlocks(false)
+    assert_equal([{block_id: 'b1', window_label: 'W1'}], b1)
+    assert_equal('do', calls[0].cmd[0])
+    assert_equal('-e', calls[0].cmd[1])
+    assert_equal('all=0', calls[0].cmd[3])
+    assert_equal('--json', calls[0].cmd[4])
+
+    var b2 = cli.InspectBlocks(true)
+    assert_equal([], b2)
+    assert_equal('all=1', calls[1].cmd[3])
+  finally
+    Teardown()
+  endtry
+enddef
