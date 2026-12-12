@@ -73,19 +73,19 @@ Add `!` to `:RexSend`, `:RexSendFile`, `:RexSendLine`, `:RexSendText`, or `:RexS
 No default keymaps are created. Map `<Plug>` targets in `~/.vim/vimrc`:
 
 ```vim
-nmap <leader>rt <Plug>(rex-target)
-nmap <leader>rf <Plug>(rex-send-file)
-nmap <leader>rl <Plug>(rex-send-line)
-xmap <leader>rl <Plug>(rex-send-line)
-xmap <leader>rx <Plug>(rex-send-text)
-xmap <leader>rs <Plug>(rex-send-snippet)
-nmap <leader>ra <Plug>(rex-ask)
-xmap <leader>ra <Plug>(rex-ask)
-xmap <leader>rA <Plug>(rex-ask-snippet)
-nmap <leader>rc <Plug>(rex-capture)
-nmap <leader>ro <Plug>(rex-focus)
-nmap <leader>r<CR> <Plug>(rex-send-enter)
-nmap <leader>rk <Plug>(rex-send-interrupt)
+nmap <leader>et <Plug>(rex-target)
+nmap <leader>ef <Plug>(rex-send-file)
+nmap <leader>el <Plug>(rex-send-line)
+xmap <leader>el <Plug>(rex-send-line)
+xmap <leader>ex <Plug>(rex-send-text)
+xmap <leader>es <Plug>(rex-send-snippet)
+nmap <leader>ea <Plug>(rex-ask)
+xmap <leader>ea <Plug>(rex-ask)
+xmap <leader>eA <Plug>(rex-ask-snippet)
+nmap <leader>ec <Plug>(rex-capture)
+nmap <leader>eo <Plug>(rex-focus)
+nmap <leader>e<CR> <Plug>(rex-send-enter)
+nmap <leader>ek <Plug>(rex-send-interrupt)
 ```
 
 ## Configuration
